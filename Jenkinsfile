@@ -1,9 +1,6 @@
+
 pipeline {
     agent any
-
-    environment {
-        IMAGE_NAME = "dockerpadmini/jenkins-python-app"
-    }
 
     stages {
 
@@ -15,53 +12,27 @@ pipeline {
 
         stage('Build') {
             steps {
-                sh '''
-                    test -f app.py
-                    test -f Dockerfile
-                    test -f requirements.txt
-                    echo "Application files verified"
-                '''
+                echo 'Building Python application'
+                sh 'python3 --version'
+                sh 'test -f app.py'
             }
         }
 
-        stage('Docker Login') {
+        stage('Test') {
             steps {
-                withCredentials([usernamePassword(
-                    credentialsId: 'DOCKERHUB_CREDENTIALS',
-                    usernameVariable: 'DOCKERHUB_USER',
-                    passwordVariable: 'DOCKERHUB_TOKEN'
-                )]) {
-                    sh '''
-                        echo "$DOCKERHUB_TOKEN" | docker login \
-                        -u "$DOCKERHUB_USER" --password-stdin
-                    '''
-                }
+                echo 'Testing application files'
+                sh 'test -f requirements.txt'
+                sh 'python3 -m py_compile app.py'
+                echo 'Tests passed successfully'
             }
         }
 
-        stage('Docker Build') {
+        stage('Archive Artifact') {
             steps {
-                sh '''
-                    docker build -t ${IMAGE_NAME}:${BUILD_NUMBER} .
-                '''
+                archiveArtifacts artifacts: 'app.py,requirements.txt,Dockerfile',
+                                 fingerprint: true
             }
-        }
-
-        stage('Docker Push') {
-            steps {
-                sh '''
-                    docker push ${IMAGE_NAME}:${BUILD_NUMBER}
-                '''
-            }
-        }
-    }
-
-    post {
-        always {
-            sh 'docker logout || true'
-        }
-        success {
-            echo 'Docker image pushed successfully!'
         }
     }
 }
+
